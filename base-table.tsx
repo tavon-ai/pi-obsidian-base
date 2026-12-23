@@ -1,21 +1,23 @@
-// Draw a table and its groups, with bounded DOM work and safe typed cell rendering.
+// Draw a compact, scrollable table with safe typed cell rendering.
 import { Button, Input } from "@earendil-works/elanor-react";
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type RuntimeValue, stringifyValue } from "obsidian-bases-expression";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import styles from "./bases.module.css";
 import { messages } from "./messages.ts";
-import type { Table } from "./table-model.ts";
+import type { Column, Table, TableGroup } from "./table-model.ts";
 
 const PAGE = 200;
 
 /** Render the selected view and let the reader open indexed files without interpreting HTML from formulas. */
 export function BaseTable({
 	table,
+	controls,
 	openFile,
 	rowHeight,
 }: {
 	readonly table: Table;
+	readonly controls: ReactNode;
 	readonly openFile: (relative: string) => void;
 	readonly rowHeight: string | number | undefined;
 }) {
@@ -35,13 +37,18 @@ export function BaseTable({
 					}))
 					.filter(({ rows }) => rows.length > 0);
 	}, [query, table]);
+	const widths = table.columns.map(columnWidth);
 	const count = groups.reduce((total, { rows }) => total + rows.length, 0);
 	let remaining = end;
 	return (
 		<>
 			<div className={styles.toolbar}>
-				<output aria-live="polite">{t("results", count)}</output>
+				{controls}
+				<output className={styles.resultCount} aria-live="polite">
+					{t("results", count)}
+				</output>
 				<Input
+					className={styles.search}
 					value={query}
 					onValueChange={(next) => {
 						setEnd(PAGE);
@@ -64,15 +71,19 @@ export function BaseTable({
 			{count === 0 && <p className={styles.inset}>{t("noResults")}</p>}
 			{/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard readers must be able to scroll wide tables. */}
 			<section className={styles.grid} aria-label={t("table")} tabIndex={0} data-selectable="">
-				<table data-row-height={rowHeight}>
+				<table
+					data-row-height={rowHeight}
+					style={{ inlineSize: widths.reduce((total, width) => total + width, 0) }}
+				>
+					<colgroup>
+						{table.columns.map(({ property }, at) => (
+							<col key={property} style={{ width: widths[at] }} />
+						))}
+					</colgroup>
 					<thead>
 						<tr>
-							{table.columns.map(({ property, label, width }) => (
-								<th
-									key={property}
-									scope="col"
-									style={width === undefined ? undefined : { minWidth: Math.min(width, 1200) }}
-								>
+							{table.columns.map(({ property, label }) => (
+								<th key={property} scope="col" title={label}>
 									{label}
 								</th>
 							))}
@@ -92,34 +103,30 @@ export function BaseTable({
 										</th>
 									</tr>
 								)}
-								{label !== undefined && aggregates && <Summary columns={table.columns} values={summary} />}
+								{label !== undefined && aggregates && (
+									<Summary columns={table.columns} values={summary} openFile={openFile} />
+								)}
 								{visible.map(({ relative, cells }) => (
 									<tr key={relative} data-scroll-anchor={relative}>
-										{table.columns.map(({ property }, at) => (
-											<td key={property}>
-												{property === "file.name" ||
-												property === "file.path" ||
-												property === "file.basename" ? (
-													<Button
-														hierarchy="tertiary"
-														className={styles.fileLink}
-														onClick={() => openFile(relative)}
-													>
-														{stringifyValue(cells[at]!)}
-													</Button>
-												) : (
-													<Cell
-														value={cells[at]!}
-														tags={
-															property === "file.tags" || property === "tags" || property === "note.tags"
-														}
-													/>
-												)}
-											</td>
-										))}
+										{table.columns.map(({ property }, at) => {
+											const value = cells[at]!;
+											return (
+												<td key={property} className={value.type === "Number" ? styles.number : undefined}>
+													{property === "file.name" ||
+													property === "file.path" ||
+													property === "file.basename" ? (
+														<FileLink text={stringifyValue(value)} open={() => openFile(relative)} />
+													) : (
+														<Cell value={value} tags={isTags(property)} openFile={openFile} />
+													)}
+												</td>
+											);
+										})}
 									</tr>
 								))}
-								{label === undefined && aggregates && <Summary columns={table.columns} values={summary} />}
+								{label === undefined && aggregates && (
+									<Summary columns={table.columns} values={summary} openFile={openFile} />
+								)}
 							</tbody>
 						);
 					})}
@@ -130,20 +137,47 @@ export function BaseTable({
 	);
 }
 
-function Summary({ columns, values }: { readonly columns: Table["columns"]; readonly values: TableGroupSummary }) {
+function columnWidth({ property, width }: Column): number {
+	const fallback = isTags(property) ? 250 : property === "priority" || property === "note.priority" ? 90 : 175;
+	return Math.max(48, Math.min(480, width ?? fallback));
+}
+
+function isTags(property: string): boolean {
+	return property === "file.tags" || property === "tags" || property === "note.tags";
+}
+
+function Summary({
+	columns,
+	values,
+	openFile,
+}: {
+	readonly columns: Table["columns"];
+	readonly values: TableGroup["summary"];
+	readonly openFile: (relative: string) => void;
+}) {
 	return (
 		<tr className={styles.group}>
 			{columns.map(({ property }, index) => {
 				const value = values[index];
-				return <td key={property}>{value === undefined ? null : <Cell value={value} tags={false} />}</td>;
+				return (
+					<td key={property} className={value?.type === "Number" ? styles.number : undefined}>
+						{value === undefined ? null : <Cell value={value} tags={false} openFile={openFile} />}
+					</td>
+				);
 			})}
 		</tr>
 	);
 }
 
-type TableGroupSummary = Table["groups"][number]["summary"];
-
-function Cell({ value, tags }: { readonly value: RuntimeValue; readonly tags: boolean }) {
+function Cell({
+	value,
+	tags,
+	openFile,
+}: {
+	readonly value: RuntimeValue;
+	readonly tags: boolean;
+	readonly openFile: (relative: string) => void;
+}) {
 	switch (value.type) {
 		case "Null":
 			return null;
@@ -154,25 +188,53 @@ function Cell({ value, tags }: { readonly value: RuntimeValue; readonly tags: bo
 				</span>
 			);
 		case "Date":
+			// The expression runtime can return an invalid Date, which Intl would throw on.
+			if (!Number.isFinite(value.value.getTime()))
+				return <span className={styles.cellError}>{stringifyValue(value)}</span>;
 			return new Intl.DateTimeFormat(
 				undefined,
 				value.dateOnly ? { dateStyle: "short" } : { dateStyle: "short", timeStyle: "short" },
 			).format(value.value);
-		case "List":
+		case "Link": {
+			const { display, path, resolvedPath, external } = value.value;
+			const text = display === undefined ? path : stringifyValue(display);
+			return resolvedPath && !external ? (
+				<FileLink text={text} open={() => openFile(resolvedPath)} />
+			) : (
+				<span title={text}>{text}</span>
+			);
+		}
+		case "List": {
+			const items = value.value.map(stringifyValue);
 			return tags ? (
-				<span className={styles.tags}>
-					{[...new Set(value.value.map(stringifyValue))].map((tag) => (
+				<span className={styles.tags} title={items.join(", ")}>
+					{[...new Set(items)].map((tag) => (
 						<span className={styles.tag} key={tag}>
 							{tag}
 						</span>
 					))}
 				</span>
 			) : (
-				value.value.map(stringifyValue).join(", ")
+				<span title={items.join(", ")}>{items.join(", ")}</span>
 			);
+		}
 		case "Error":
-			return <span className={styles.cellError}>{value.value.message}</span>;
-		default:
-			return stringifyValue(value);
+			return (
+				<span className={styles.cellError} title={value.value.message}>
+					{value.value.message}
+				</span>
+			);
+		default: {
+			const text = stringifyValue(value);
+			return <span title={text}>{text}</span>;
+		}
 	}
+}
+
+function FileLink({ text, open }: { readonly text: string; readonly open: () => void }) {
+	return (
+		<button type="button" className={styles.fileLink} title={text} onClick={open}>
+			{text}
+		</button>
+	);
 }

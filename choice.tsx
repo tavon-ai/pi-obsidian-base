@@ -1,5 +1,6 @@
 // An accessible Elanor dropdown with a visible field label.
 import { Dropdown } from "@earendil-works/elanor-react";
+import styles from "./bases.module.css";
 
 export type ChoiceItem = { readonly value: string; readonly label: string };
 
@@ -10,12 +11,14 @@ export function Choice({
 	items,
 	onPick,
 	disabled,
+	layout,
 }: {
 	readonly label: string;
 	readonly value: string;
 	readonly items: readonly ChoiceItem[];
 	readonly onPick: (value: string) => void;
 	readonly disabled?: boolean;
+	readonly layout?: "toolbar";
 }) {
 	return (
 		<Dropdown.Root<string>
@@ -26,8 +29,12 @@ export function Choice({
 			}}
 			disabled={disabled ?? false}
 		>
-			<Dropdown.Label>{label}</Dropdown.Label>
-			<Dropdown.Trigger>
+			{layout !== "toolbar" && <Dropdown.Label>{label}</Dropdown.Label>}
+			<Dropdown.Trigger
+				density={layout === "toolbar" ? "compact" : undefined}
+				aria-label={layout === "toolbar" ? label : undefined}
+				className={layout === "toolbar" ? styles.choice : undefined}
+			>
 				<Dropdown.Value />
 				<Dropdown.Icon />
 			</Dropdown.Trigger>

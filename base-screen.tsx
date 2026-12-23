@@ -11,9 +11,8 @@ import {
 	usePageSlot,
 	useSheet,
 } from "@earendil-works/pi-roam/v1/web";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { readSource, type Source, saveSource, vaultFilePath } from "./base-file.ts";
-
 import { type Base, type BaseChange, changeBase, readBase } from "./base-format.ts";
 import { BaseTable } from "./base-table.tsx";
 import styles from "./bases.module.css";
@@ -34,6 +33,7 @@ const DraftSlot = plugin(basesPlugin.name).pageSlot<Draft | undefined>("draft", 
 
 /** Open one selected base. Re-key when the project machine or file changes. */
 export function BaseScreen({
+	picker,
 	files,
 	path,
 	root,
@@ -42,6 +42,7 @@ export function BaseScreen({
 	draftKey,
 	writable,
 }: {
+	readonly picker: ReactNode;
 	readonly files: FileCalls;
 	readonly path: string;
 	readonly root: string;
@@ -59,43 +60,48 @@ export function BaseScreen({
 	const [status, setStatus] = useState<"saved" | "changed" | "tooLarge">();
 	if (draft === undefined && source.kind !== "ready")
 		return (
-			<div className={styles.inset}>
-				{source.kind === "loading" ? (
-					<output>{t("loading")}</output>
-				) : (
-					<>
-						<p role="alert">{source.error ?? t("cannotRead")}</p>
-						<Button onClick={() => setReload(reload + 1)}>{t("refresh")}</Button>
-					</>
-				)}
-			</div>
+			<>
+				<div className={styles.toolbar}>{picker}</div>
+				<div className={styles.inset}>
+					{source.kind === "loading" ? (
+						<output>{t("loading")}</output>
+					) : (
+						<>
+							<p role="alert">{source.error ?? t("cannotRead")}</p>
+							<Button onClick={() => setReload(reload + 1)}>{t("refresh")}</Button>
+						</>
+					)}
+				</div>
+			</>
 		);
 	const original = draft?.original ?? (source.kind === "ready" ? source.source : undefined);
 	if (original === undefined) return null;
 	const text = draft?.text ?? original.text;
+	const statusControls = (
+		<>
+			{!writable && <span>{t("readOnly")}</span>}
+			{draft !== undefined && (
+				<>
+					<span>{t("unsaved")}</span>
+					<Button
+						hierarchy="secondary"
+						density="compact"
+						disabled={pending}
+						onClick={() => {
+							setStatus(undefined);
+							setDraft(undefined);
+							setReload(reload + 1);
+						}}
+					>
+						{t("discard")}
+					</Button>
+				</>
+			)}
+			{status === "saved" && <output>{t("saved")}</output>}
+		</>
+	);
 	return (
 		<>
-			<div className={styles.toolbar}>
-				<h2>{relative}</h2>
-				{!writable && <span>{t("readOnly")}</span>}
-				{draft !== undefined && (
-					<>
-						<span>{t("unsaved")}</span>
-						<Button
-							hierarchy="secondary"
-							disabled={pending}
-							onClick={() => {
-								setStatus(undefined);
-								setDraft(undefined);
-								setReload(reload + 1);
-							}}
-						>
-							{t("discard")}
-						</Button>
-					</>
-				)}
-				{status === "saved" && <output>{t("saved")}</output>}
-			</div>
 			{(error || status === "changed" || status === "tooLarge") && (
 				<p className={styles.inset} role="alert">
 					{error ?? t(status === "changed" ? "changed" : "tooLarge")}
@@ -103,6 +109,8 @@ export function BaseScreen({
 			)}
 			<BaseContents
 				key={reload}
+				picker={picker}
+				statusControls={statusControls}
 				text={text}
 				readOnly={!writable || pending}
 				dirty={draft !== undefined}
@@ -158,6 +166,8 @@ function useSource(
 type Parsed = { readonly kind: "parsed"; readonly base: Base } | { readonly kind: "invalid"; readonly detail: string };
 
 function BaseContents({
+	picker,
+	statusControls,
 	text,
 	readOnly,
 	dirty,
@@ -168,6 +178,8 @@ function BaseContents({
 	update,
 	save,
 }: {
+	readonly picker: ReactNode;
+	readonly statusControls: ReactNode;
 	readonly text: string;
 	readonly readOnly: boolean;
 	readonly dirty: boolean;
@@ -209,42 +221,49 @@ function BaseContents({
 			return false;
 		}
 	};
+	const controls = (
+		<>
+			{picker}
+			{base !== undefined && view !== undefined && (
+				<Choice
+					layout="toolbar"
+					label={t("view")}
+					value={String(chosen)}
+					items={base.views.map(({ name }, i) => ({ value: String(i), label: name }))}
+					onPick={(value) => setIndex(Number(value))}
+				/>
+			)}
+			{base !== undefined && !readOnly && (
+				<Button
+					hierarchy="secondary"
+					density="compact"
+					onClick={() => {
+						let name = t("table");
+						for (let suffix = 2; base.views.some((view) => view.name === name); suffix++)
+							name = `${t("table")} ${suffix}`;
+						if (patch({ kind: "addView", name })) setIndex(base.views.length);
+					}}
+				>
+					{t("addView")}
+				</Button>
+			)}
+			{view?.type === "table" && !readOnly && (
+				<Button hierarchy="secondary" density="compact" onClick={() => sheet.open("configure")}>
+					{t("configure")}
+				</Button>
+			)}
+			<Button hierarchy="secondary" density="compact" onClick={() => sheet.open("source")}>
+				{t("source")}
+			</Button>
+			<Button density="compact" disabled={readOnly || !dirty || parsed.kind === "invalid"} onClick={save}>
+				{t("save")}
+			</Button>
+			{statusControls}
+		</>
+	);
 	return (
 		<>
-			<div className={styles.toolbar}>
-				{base !== undefined && view !== undefined && (
-					<Choice
-						label={t("view")}
-						value={String(chosen)}
-						items={base.views.map(({ name }, i) => ({ value: String(i), label: name }))}
-						onPick={(value) => setIndex(Number(value))}
-					/>
-				)}
-				{base !== undefined && !readOnly && (
-					<Button
-						hierarchy="secondary"
-						onClick={() => {
-							let name = t("table");
-							for (let suffix = 2; base.views.some((view) => view.name === name); suffix++)
-								name = `${t("table")} ${suffix}`;
-							if (patch({ kind: "addView", name })) setIndex(base.views.length);
-						}}
-					>
-						{t("addView")}
-					</Button>
-				)}
-				{view?.type === "table" && !readOnly && (
-					<Button hierarchy="secondary" onClick={() => sheet.open("configure")}>
-						{t("configure")}
-					</Button>
-				)}
-				<Button hierarchy="secondary" onClick={() => sheet.open("source")}>
-					{t("source")}
-				</Button>
-				<Button disabled={readOnly || !dirty || parsed.kind === "invalid"} onClick={save}>
-					{t("save")}
-				</Button>
-			</div>
+			{table === undefined && <div className={styles.toolbar}>{controls}</div>}
 			{parsed.kind === "invalid" && (
 				<p className={styles.inset} role="alert">
 					{parsed.detail}
@@ -261,8 +280,10 @@ function BaseContents({
 				<BaseTable
 					key={chosen}
 					table={table}
+					controls={controls}
 					rowHeight={view?.rowHeight}
 					openFile={(relative) => {
+						if (!vault.files.has(relative)) return;
 						setPreview(relative);
 						sheet.open("preview");
 					}}
@@ -272,6 +293,17 @@ function BaseContents({
 				<SheetFrame title={t("configureTitle")} onClose={sheet.close}>
 					{error && <p role="alert">{error}</p>}
 					<ConfigureTable key={chosen} base={base} view={view} index={chosen} vault={vault} change={patch} />
+					<div className={styles.sheetActions}>
+						<Button
+							disabled={!dirty || error !== undefined}
+							onClick={() => {
+								sheet.close();
+								save();
+							}}
+						>
+							{t("save")}
+						</Button>
+					</div>
 				</SheetFrame>
 			)}
 			{sheet.isOpen("source") && (

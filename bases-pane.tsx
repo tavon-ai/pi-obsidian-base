@@ -144,46 +144,54 @@ function VaultScreen({
 						: result?.kind === "failed"
 							? result.error
 							: undefined;
+	const picker = (
+		<>
+			{bases.length > 0 && (
+				<Choice
+					layout="toolbar"
+					label={t("chooseBase")}
+					value={found === undefined ? "" : relative}
+					items={[{ value: "", label: t("chooseBase") }, ...bases]}
+					onPick={(value) => {
+						const file = index?.files.get(value);
+						if (value !== relative)
+							route.go(file === undefined ? { kind: "vault" } : { kind: "base", names: file.names });
+					}}
+				/>
+			)}
+			<Button
+				hierarchy="secondary"
+				density="compact"
+				disabled={vault === undefined || result === undefined}
+				onClick={() => setGeneration(generation + 1)}
+			>
+				{t("refresh")}
+			</Button>
+		</>
+	);
+	if (index !== undefined && fileHeld.kind === "ready" && path !== undefined && problem === undefined)
+		return (
+			<BaseScreen
+				key={path}
+				picker={picker}
+				path={path}
+				root={folder}
+				relative={relative}
+				vault={index}
+				files={fileHeld.held.plain}
+				draftKey={`${workspace}:${machine}:${path}`}
+				writable={access === "use"}
+			/>
+		);
 	return (
 		<>
-			<div className={styles.toolbar}>
-				{bases.length > 0 && (
-					<Choice
-						label={t("chooseBase")}
-						value={found === undefined ? "" : relative}
-						items={[{ value: "", label: t("chooseBase") }, ...bases]}
-						onPick={(value) => {
-							const file = index?.files.get(value);
-							if (value !== relative)
-								route.go(file === undefined ? { kind: "vault" } : { kind: "base", names: file.names });
-						}}
-					/>
-				)}
-				<Button
-					hierarchy="secondary"
-					disabled={vault === undefined || result === undefined}
-					onClick={() => setGeneration(generation + 1)}
-				>
-					{t("refresh")}
-				</Button>
-			</div>
+			<div className={styles.toolbar}>{picker}</div>
 			{problem !== undefined ? (
 				<p role="alert" className={styles.inset}>
 					{problem}
 				</p>
 			) : index === undefined || fileHeld.kind !== "ready" ? (
 				<output className={styles.inset}>{t("scanning")}</output>
-			) : path !== undefined ? (
-				<BaseScreen
-					key={path}
-					path={path}
-					root={folder}
-					relative={relative}
-					vault={index}
-					files={fileHeld.held.plain}
-					draftKey={`${workspace}:${machine}:${path}`}
-					writable={access === "use"}
-				/>
 			) : (
 				<p className={styles.inset}>
 					{relative ? t("cannotRead") : bases.length === 0 ? t("noBases") : t("chooseBase")}

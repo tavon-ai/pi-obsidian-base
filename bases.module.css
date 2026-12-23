@@ -16,7 +16,6 @@
 
 .toolbar,
 .actions,
-.tags,
 .editorRow {
 	display: flex;
 	align-items: center;
@@ -25,14 +24,27 @@
 }
 
 .toolbar {
+	flex: none;
 	border-block-end: 1px solid var(--semantic-color-border-secondary);
 }
 
-.toolbar h2 {
-	margin: 0;
-	overflow-wrap: anywhere;
-	font: inherit;
-	font-weight: 650;
+.toolbar .choice,
+.settingsBody .choice {
+	inline-size: auto;
+	max-inline-size: min(17rem, 100%);
+	min-inline-size: 0;
+}
+
+.toolbar .search {
+	flex: 1 1 10rem;
+	inline-size: 10rem;
+	max-inline-size: 15rem;
+	min-inline-size: 0;
+}
+
+.resultCount {
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
 }
 
 .form,
@@ -48,12 +60,96 @@
 	justify-items: stretch;
 }
 
-.form fieldset {
+.settingsSection {
 	min-inline-size: 0;
-	border: 1px solid var(--semantic-color-border-secondary);
-	padding: var(--semantic-dimension-space-gap-small);
+	border-block-end: 1px solid var(--semantic-color-border-secondary);
+}
+
+.settingsSection > summary {
+	padding: 0.6rem 0.25rem;
+	cursor: pointer;
+	font-weight: 600;
+}
+
+.settingsSection > summary span {
+	margin-inline-start: 0.4rem;
+	font-weight: normal;
+	opacity: 0.75;
+}
+
+.settingsBody {
 	display: grid;
+	min-inline-size: 0;
 	gap: var(--semantic-dimension-space-gap-small);
+	padding-block-end: var(--semantic-dimension-space-gap-small);
+}
+
+.editorRow {
+	padding-block: 0.25rem;
+	border-block-end: 1px solid var(--semantic-color-border-secondary);
+}
+
+.editorRow code {
+	flex: 1 1 9rem;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.textField {
+	min-inline-size: 0;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.textField input {
+	flex: 1 1 8rem;
+	inline-size: 8rem;
+	min-inline-size: 0;
+}
+
+.editorRow .textField {
+	flex: 2 1 12rem;
+}
+
+.editorRow .textField label {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	clip-path: inset(50%);
+	overflow: hidden;
+}
+
+.actions button {
+	border: 0;
+	border-radius: 0.25rem;
+	background: transparent;
+	color: inherit;
+	line-height: 1;
+	padding: 0.25rem;
+	cursor: pointer;
+}
+
+.actions button:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+
+.actions button:not(:disabled):hover {
+	background: var(--semantic-color-background-surface);
+}
+
+.actions svg {
+	inline-size: 1rem;
+	block-size: 1rem;
+}
+
+.sheetActions {
+	display: flex;
+	justify-content: flex-end;
+	padding: var(--semantic-dimension-space-gap-small) var(--semantic-dimension-space-gap-medium);
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
 }
 
 .form textarea {
@@ -61,6 +157,7 @@
 }
 
 .grid {
+	flex: 1 1 0;
 	overflow: auto;
 	min-block-size: 0;
 	-webkit-user-select: text;
@@ -70,16 +167,26 @@
 .grid table {
 	min-inline-size: 100%;
 	border-spacing: 0;
+	table-layout: fixed;
 	text-align: start;
+	font-size: 0.875rem;
+	line-height: 1.35;
 }
 
 .grid th,
 .grid td {
-	padding: var(--semantic-dimension-space-gap-small);
+	padding: 0.275rem 0.55rem;
 	border-block-end: 1px solid var(--semantic-color-border-secondary);
 	border-inline-end: 1px solid var(--semantic-color-border-secondary);
 	text-align: start;
 	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.grid .number {
+	text-align: end;
+	font-variant-numeric: tabular-nums;
 }
 
 .grid thead {
@@ -107,10 +214,33 @@
 }
 
 .fileLink {
+	max-inline-size: 100%;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--semantic-color-text-link);
+	font: inherit;
 	text-decoration: underline;
+	text-align: start;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	vertical-align: bottom;
+	cursor: pointer;
+}
+
+.tags {
+	display: inline-flex;
+	max-inline-size: 100%;
+	align-items: center;
+	gap: 0.25rem;
+	overflow: hidden;
+	vertical-align: bottom;
 }
 
 .tag {
+	flex: 0 0 auto;
+	color: var(--semantic-color-text-link);
 	padding-inline: var(--semantic-dimension-space-gap-small);
 	border-radius: 1em;
 	background: var(--semantic-color-background-surface);

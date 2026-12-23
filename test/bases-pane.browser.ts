@@ -1,6 +1,6 @@
 // Exercise the real Roam page, environment scan, editor, and upload against a temporary vault.
 import assert from "node:assert/strict";
-import { cp, mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
@@ -42,6 +42,20 @@ it("opens Bases beside Chat from the same menu as Files, then configures and sav
 		assert.deepEqual(page.server.plugins.value.install, []);
 		const vault = join(page.server.home, "obsidian-example");
 		await cp(new URL("../example/", import.meta.url), vault, { recursive: true });
+		const basePath = join(vault, "Projects.base");
+		const original = await readFile(basePath, "utf8");
+		await writeFile(basePath, original.replace('date(due) + "1 day"', 'date(if(status == "Waiting", "", due))'));
+		const juniper = join(vault, "projects", "Juniper.md");
+		const note = await readFile(juniper, "utf8");
+		await writeFile(
+			juniper,
+			note
+				.replace("company: Juniper Design", 'company: "[[Northwind|Juniper Design]]"')
+				.replace(
+					"tags: [outreach]",
+					`tags: [${Array.from({ length: 60 }, (_, i) => `campaign/long-category-${i}`).join(", ")}]`,
+				),
+		);
 		const store = await thingsStore(page.server.host, ctx);
 		const project = await store.makeWorkspace(
 			{
@@ -93,16 +107,46 @@ it("opens Bases beside Chat from the same menu as Files, then configures and sav
 			`Array.from(document.querySelectorAll('[role="option"]')).find(option => option.textContent === 'Projects.base').click()`,
 		);
 		await browser.wait(
-			'document.querySelector("[data-bases-pane] table")?.textContent.includes("Northwind Cooperative")',
+			'document.querySelector("[data-bases-pane] table") || document.body.textContent.includes("This view stopped with an error")',
+		);
+		assert.match(
+			await browser.evaluate<string>(
+				`document.querySelector('[data-bases-pane] tr[data-scroll-anchor="projects/Juniper.md"]')?.textContent ?? document.body.innerText`,
+			),
+			/Invalid date/,
 		);
 		assert.equal(
 			await browser.evaluate('document.querySelector("[data-bases-pane] table").textContent.includes("Larkspur")'),
 			false,
 		);
+		assert.equal(
+			await browser.evaluate(`(() => {
+			const pane = document.querySelector('[data-bases-pane]');
+			const rows = [...pane.querySelectorAll('tr[data-scroll-anchor]')];
+			const toolbar = pane.querySelector('input[aria-label="Search table"]').parentElement;
+			return rows.length === 2 && rows.every(row => row.getBoundingClientRect().height <= 34) &&
+				getComputedStyle(pane.querySelector('table')).tableLayout === 'fixed' &&
+				toolbar.contains(pane.querySelector('[aria-label="Choose a base"]'));
+		})()`),
+			true,
+			"long tag lists stay in one short row and search shares the controls bar",
+		);
+		assert.equal(
+			await browser.evaluate(
+				`document.querySelector('[data-bases-pane] button[title="Juniper Design"]')?.textContent`,
+			),
+			"Juniper Design",
+		);
 		await browser.evaluate(
 			'Array.from(document.querySelectorAll("button")).find(button => button.textContent === "Configure…").click()',
 		);
 		await browser.wait("document.querySelector('input[value=\"Open projects\"]') !== null");
+		assert.equal(
+			await browser.evaluate(
+				`Array.from(document.querySelectorAll('details')).filter(section => section.querySelector('summary')?.textContent.includes('Filters')).every(section => !section.open)`,
+			),
+			true,
+		);
 		await browser.evaluate(`(() => {
 			const input = document.querySelector('input[value="Open projects"]');
 			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Outreach projects');
@@ -112,13 +156,11 @@ it("opens Bases beside Chat from the same menu as Files, then configures and sav
 		await browser.evaluate(
 			`Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Update draft' && !button.disabled).click()`,
 		);
-		await browser.escape();
-		await browser.wait(`!document.querySelector('input[value="Outreach projects"]')`);
 		await browser.evaluate(
-			'Array.from(document.querySelectorAll("[data-bases-pane] button")).find(button => button.textContent === "Save base").click()',
+			`Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Save base' && !button.closest('[data-bases-pane]')).click()`,
 		);
 		await browser.wait('document.body.textContent.includes("Base saved")');
-		assert.match(await readFile(join(vault, "Projects.base"), "utf8"), /name: Outreach projects/);
+		assert.match(await readFile(basePath, "utf8"), /name: Outreach projects/);
 		await browser.reload();
 		await browser.wait(
 			'document.querySelector("[data-bases-pane] table")?.textContent.includes("Northwind Cooperative")',
