@@ -20,7 +20,7 @@ import {
 
 const PANE = "tavonai.bases.pane";
 
-it("opens Bases beside Chat from the same menu as Files, then configures and saves a table", {
+it("configures and saves a table in Bases, then opens it by clicking the file in Files", {
 	skip: BROWSER_SKIP,
 }, async (t) => {
 	// Roam doesn't allow the test plugin to contain its built-in plugins (in the dev dependency).
@@ -165,8 +165,32 @@ it("opens Bases beside Chat from the same menu as Files, then configures and sav
 		await browser.wait(
 			'document.querySelector("[data-bases-pane] table")?.textContent.includes("Northwind Cooperative")',
 		);
+		await browser.click("[data-coding-add]");
+		await browser.wait(`document.querySelector('[data-coding-add-item="pi.files.pane"]')`);
+		await browser.click('[data-coding-add-item="pi.files.pane"]');
+		await browser.wait(`document.querySelector('[data-files-entry="Projects.base"]')`);
+		await browser.click('[data-files-entry="Projects.base"]');
+		const fileTable = `document.querySelector('[data-files-shown="tavonai.bases.table"] table')`;
+		await browser.wait(`${fileTable}?.textContent.includes("Northwind Cooperative")`);
+		const visibleRow = `(() => {
+			const table = ${fileTable};
+			const row = table?.querySelector('tr[data-scroll-anchor]');
+			if (!row) return false;
+			const grid = table.parentElement.getBoundingClientRect();
+			const bounds = row.getBoundingClientRect();
+			return bounds.height > 0 && bounds.bottom <= grid.bottom;
+		})()`;
+		assert.equal(await browser.evaluate(visibleRow), true, "the first data row fits inside the grid's scroll area");
+		await browser.reload();
+		await browser.wait(`${fileTable}?.textContent.includes("Northwind Cooperative")`);
 		await browser.size(PHONE);
-		await browser.wait('document.querySelector("table")?.textContent.includes("Northwind Cooperative")');
+		await browser.wait(visibleRow);
+		await browser.click("[data-files-viewers]");
+		await browser.wait(`document.querySelector('[data-files-viewer="pi.files.text"]')`);
+		await browser.click('[data-files-viewer="pi.files.text"]');
+		await browser.wait(
+			`document.querySelector('[data-files-shown="pi.files.text"]')?.textContent.includes("Outreach projects")`,
+		);
 		assert.deepEqual(browser.errors, []);
 		assert.deepEqual(page.server.errors, []);
 	} finally {

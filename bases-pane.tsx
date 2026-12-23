@@ -1,6 +1,6 @@
 // Open the session's Coding project as a vault in the Bases side pane.
 import { Button } from "@earendil-works/elanor-react";
-import { type WorkspaceId, withAbortSignal } from "@earendil-works/pi-roam/v1";
+import { pathBelow, type WorkspaceId, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { Files } from "@earendil-works/pi-roam/v1/files";
@@ -17,13 +17,38 @@ import type { BaseRoute } from "./route.ts";
 import { Vault } from "./vault.ts";
 import { indexVault, type VaultIndex } from "./vault-model.ts";
 
+type Selection =
+	| { readonly kind: "picker"; readonly route: ViewRoute<BaseRoute> }
+	| { readonly kind: "file"; readonly machine: MachineId; readonly path: string };
+
 /** Show the project vault beside Chat without changing the session's location. */
 export function BasesPane({ session, route }: SidePartProps<BaseRoute>) {
+	return <SessionBases session={session} selection={{ kind: "picker", route }} />;
+}
+
+/** Show the exact file selected in Roam's Files pane. */
+export function OpenedBase({
+	session,
+	machine,
+	path,
+}: {
+	readonly session: WorkspaceId;
+	readonly machine: MachineId;
+	readonly path: string;
+}) {
+	return <SessionBases session={session} selection={{ kind: "file", machine, path }} />;
+}
+
+function SessionBases({ session, selection }: { readonly session: WorkspaceId; readonly selection: Selection }) {
 	const { t } = useMessages(messages);
 	const located = useLocate({ kind: "workspace", workspace: session });
 	const project = located.kind === "ready" ? located.path.findLast((row) => row.kind === Project.name) : undefined;
 	return (
-		<section className={styles.pane} data-bases-pane="" aria-label={t("title")}>
+		<section
+			className={selection.kind === "file" ? `${styles.pane} ${styles.fileViewer}` : styles.pane}
+			data-bases-pane=""
+			aria-label={t("title")}
+		>
 			{located.kind === "loading" ? (
 				<output className={styles.inset}>{t("loading")}</output>
 			) : located.kind === "failed" ? (
@@ -39,7 +64,7 @@ export function BasesPane({ session, route }: SidePartProps<BaseRoute>) {
 					key={`${session}:${project.workspace}`}
 					project={project.workspace}
 					workspace={session}
-					route={route}
+					selection={selection}
 				/>
 			)}
 		</section>
@@ -49,11 +74,11 @@ export function BasesPane({ session, route }: SidePartProps<BaseRoute>) {
 function ProjectVault({
 	project,
 	workspace,
-	route,
+	selection,
 }: {
 	readonly project: WorkspaceId;
 	readonly workspace: WorkspaceId;
-	readonly route: ViewRoute<BaseRoute>;
+	readonly selection: Selection;
 }) {
 	const { t } = useMessages(messages);
 	const nearest = useNearestDefaults(project);
@@ -65,18 +90,28 @@ function ProjectVault({
 			</p>
 		);
 	const location = nearest.kind === "ready" && nearest.home === project ? nearest.defaults?.location : undefined;
-	return location?.kind !== "folder" ? (
-		<p className={styles.inset}>{t("noFolder")}</p>
-	) : (
+	if (location?.kind !== "folder") return <p className={styles.inset}>{t("noFolder")}</p>;
+	const { machine, folder } = location.location;
+	let selected: VaultSelection;
+	if (selection.kind === "file") {
+		const names = pathBelow(folder, selection.path);
+		if (selection.machine !== machine || !names?.length) return <p className={styles.inset}>{t("outsideVault")}</p>;
+		selected = { kind: "file", names };
+	} else selected = selection;
+	return (
 		<VaultScreen
-			key={`${location.location.machine}:${location.location.folder}`}
+			key={`${machine}:${folder}`}
 			workspace={workspace}
-			machine={location.location.machine}
-			folder={location.location.folder}
-			route={route}
+			machine={machine}
+			folder={folder}
+			selection={selected}
 		/>
 	);
 }
+
+type VaultSelection =
+	| Extract<Selection, { kind: "picker" }>
+	| { readonly kind: "file"; readonly names: readonly string[] };
 
 type Scan =
 	| { readonly kind: "ready"; readonly index: VaultIndex }
@@ -86,12 +121,12 @@ function VaultScreen({
 	workspace,
 	machine,
 	folder,
-	route,
+	selection,
 }: {
 	readonly workspace: WorkspaceId;
 	readonly machine: MachineId;
 	readonly folder: string;
-	readonly route: ViewRoute<BaseRoute>;
+	readonly selection: VaultSelection;
 }) {
 	const { t } = useMessages(messages);
 	const held = useHeld(Vault, { workspace, machine }, []);
@@ -120,15 +155,17 @@ function VaultScreen({
 	const index = result?.kind === "ready" ? result.index : undefined;
 	const bases = useMemo(
 		() =>
-			index === undefined
+			index === undefined || selection.kind === "file"
 				? []
 				: [...index.files]
 						.filter(([relative]) => /\.base$/i.test(relative))
 						.map(([value]) => ({ value, label: value }))
 						.sort((a, b) => a.label.localeCompare(b.label)),
-		[index],
+		[index, selection.kind],
 	);
-	const relative = route.value.kind === "base" ? route.value.names.join("/") : "";
+	const route = selection.kind === "picker" ? selection.route : undefined;
+	const chosen = selection.kind === "file" ? selection : selection.route.value;
+	const relative = chosen.kind === "vault" ? "" : chosen.names.join("/");
 	const found = index?.files.get(relative);
 	const path = found === undefined ? undefined : vaultFilePath(folder, found.names);
 	const access = fileHeld.kind === "ready" ? fileHeld.held.data.access.kind : undefined;
@@ -146,7 +183,7 @@ function VaultScreen({
 							: undefined;
 	const picker = (
 		<>
-			{bases.length > 0 && (
+			{route !== undefined && bases.length > 0 && (
 				<Choice
 					layout="toolbar"
 					label={t("chooseBase")}
@@ -194,7 +231,7 @@ function VaultScreen({
 				<output className={styles.inset}>{t("scanning")}</output>
 			) : (
 				<p className={styles.inset}>
-					{relative ? t("cannotRead") : bases.length === 0 ? t("noBases") : t("chooseBase")}
+					{relative ? t("notIndexed") : bases.length === 0 ? t("noBases") : t("chooseBase")}
 				</p>
 			)}
 		</>

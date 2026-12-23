@@ -8,6 +8,12 @@
 	overflow: auto;
 }
 
+/* Files wraps the viewer in a block that otherwise sizes to its content. Give the grid the File tab's available height. */
+:global([data-files-shown]) > div:has(> .fileViewer),
+.fileViewer {
+	block-size: 100%;
+}
+
 .inset,
 .toolbar {
 	padding: var(--semantic-dimension-space-gap-small) var(--semantic-dimension-space-gap-medium);
@@ -162,6 +168,10 @@
 	min-block-size: 0;
 	-webkit-user-select: text;
 	user-select: text;
+}
+
+.fileViewer .grid {
+	flex-basis: auto;
 }
 
 .grid table {

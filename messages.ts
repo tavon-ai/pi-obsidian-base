@@ -9,6 +9,8 @@ export const messages = basesPlugin.messages({
 		loading: "Loading…",
 		scanning: "Scanning vault…",
 		noFolder: "This project has no accessible folder configured.",
+		outsideVault: "This base is outside the Coding project's vault. Use the Text viewer to read its YAML.",
+		notIndexed: "This base isn't in the vault scan. Refresh the vault or use the Text viewer.",
 		unavailable: "This vault isn't available.",
 		noBases: "No .base files in this project folder.",
 		chooseBase: "Choose a base",
