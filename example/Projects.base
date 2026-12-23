@@ -1,0 +1,39 @@
+# A table backed by the Markdown notes in projects/.
+filters:
+  and:
+    - 'file.ext == "md"'
+    - 'file.inFolder("projects")'
+formulas:
+  next_action: 'date(due) + "1 day"'
+properties:
+  file.name:
+    displayName: Project
+  formula.next_action:
+    displayName: Next action date
+summaries:
+  total: 'values.reduce(0, acc + value)'
+views:
+  - type: table
+    name: Open projects
+    filters: 'status != "Done"'
+    order:
+      - file.name
+      - company
+      - status
+      - formula.next_action
+      - contacts
+      - file.tags
+    sort:
+      - column: contacts
+        direction: DESC
+    columnSize:
+      file.name: 180
+    summaries:
+      contacts: Sum
+  - type: table
+    name: By status
+    order: [file.name, contacts]
+    groupBy:
+      property: status
+      direction: ASC
+    groupOrder: [Open, Waiting, Done]

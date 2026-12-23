@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "tavonai.bases",
+	"version": "0.1.0",
+	"title": "Obsidian Bases",
+	"description": "Render and configure Obsidian Bases tables from a Pi Roam project's files.",
+	"requires": ["pi.coding", "pi.environments", "pi.files"]
+}

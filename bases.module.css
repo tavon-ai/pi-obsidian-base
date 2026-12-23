@@ -1,0 +1,128 @@
+.app {
+	flex: 1;
+	min-inline-size: 0;
+	min-block-size: 0;
+	display: flex;
+	flex-direction: column;
+	background: var(--semantic-color-background-canvas);
+}
+
+.inset,
+.toolbar {
+	padding: var(--semantic-dimension-space-gap-small) var(--semantic-dimension-space-gap-medium);
+	margin: 0;
+}
+
+.toolbar,
+.actions,
+.tags,
+.editorRow {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.toolbar {
+	border-block-end: 1px solid var(--semantic-color-border-secondary);
+}
+
+.toolbar h1,
+.toolbar h2 {
+	margin: 0;
+	overflow-wrap: anywhere;
+	font: inherit;
+	font-weight: 650;
+}
+
+.form,
+.field {
+	display: grid;
+	justify-items: start;
+	min-inline-size: 0;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.form {
+	padding: var(--semantic-dimension-space-gap-medium);
+	justify-items: stretch;
+}
+
+.form fieldset {
+	min-inline-size: 0;
+	border: 1px solid var(--semantic-color-border-secondary);
+	padding: var(--semantic-dimension-space-gap-small);
+	display: grid;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.form textarea {
+	inline-size: 100%;
+}
+
+.grid {
+	overflow: auto;
+	min-block-size: 0;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.grid table {
+	min-inline-size: 100%;
+	border-spacing: 0;
+	text-align: start;
+}
+
+.grid th,
+.grid td {
+	padding: var(--semantic-dimension-space-gap-small);
+	border-block-end: 1px solid var(--semantic-color-border-secondary);
+	border-inline-end: 1px solid var(--semantic-color-border-secondary);
+	text-align: start;
+	white-space: nowrap;
+}
+
+.grid thead {
+	position: sticky;
+	inset-block-start: 0;
+	z-index: 1;
+	background: var(--semantic-color-background-canvas);
+}
+
+.grid [data-row-height="medium"] td {
+	padding-block: 0.75em;
+}
+.grid [data-row-height="tall"] td {
+	padding-block: 1.1em;
+}
+.grid [data-row-height="extra"] td {
+	padding-block: 1.5em;
+}
+.grid [data-row-height="extra-tall"] td {
+	padding-block: 1.5em;
+}
+
+.group {
+	background: var(--semantic-color-background-surface);
+}
+
+.fileLink {
+	text-decoration: underline;
+}
+
+.tag {
+	padding-inline: var(--semantic-dimension-space-gap-small);
+	border-radius: 1em;
+	background: var(--semantic-color-background-surface);
+}
+
+.cellError {
+	color: var(--semantic-color-text-danger);
+}
+
+.preview {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
