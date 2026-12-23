@@ -1,10 +1,11 @@
-.app {
+.pane {
 	flex: 1;
 	min-inline-size: 0;
 	min-block-size: 0;
 	display: flex;
 	flex-direction: column;
 	background: var(--semantic-color-background-canvas);
+	overflow: auto;
 }
 
 .inset,
@@ -27,7 +28,6 @@
 	border-block-end: 1px solid var(--semantic-color-border-secondary);
 }
 
-.toolbar h1,
 .toolbar h2 {
 	margin: 0;
 	overflow-wrap: anywhere;

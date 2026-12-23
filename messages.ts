@@ -1,14 +1,11 @@
-// Text for the Bases app and its table editor.
+// Text for the Bases pane and its table editor.
 import { basesPlugin } from "./plugin.ts";
 
 /** Page messages, resolved by Pi Roam in the reader's language. */
 export const messages = basesPlugin.messages({
 	en: {
-		app: "Obsidian Bases",
-		chooseProject: "Choose a Coding project to open its Bases.",
-		noProjects: "No Coding projects are available.",
-		projects: "Projects",
-		more: "Load more",
+		title: "Obsidian Bases",
+		noProject: "Open this pane in a Coding session inside a project to see its bases.",
 		loading: "Loading…",
 		scanning: "Scanning vault…",
 		noFolder: "This project has no accessible folder configured.",

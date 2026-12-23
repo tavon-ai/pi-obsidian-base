@@ -1,6 +1,6 @@
 # Obsidian Bases
 
-Open and configure Obsidian `.base` tables without running Obsidian. In Pi Roam, choose **Switch app → Obsidian Bases**, choose a Coding project, then pick a `.base` file. The project's configured folder is the vault root; point it at the same folder you open as the vault in Obsidian. Refresh the vault after external changes. Click a file name to preview the original text.
+Open and configure Obsidian `.base` tables without running Obsidian. In a Pi Roam Coding project, open a session and choose **+ → Obsidian Bases** beside the Chat tabs, in the same menu as **Files**. Pick a `.base` file in the pane. The project's configured folder is the vault root; point it at the same folder you open as the vault in Obsidian. Refresh the vault after external changes. Click a file name to preview the original text.
 
 Use **Configure…** to choose, label, and reorder columns; add ordered sorts, grouping, filters and formulas; or set a row limit. **YAML source** edits the same draft and exposes advanced settings. **Save base** updates the existing `.base` only. Unsaved drafts survive navigation and plugin Apply in the same page, not a browser reload. Pi Roam machine **Read** can render; **Use** is required to save. The save checks for an external edit, but Pi Roam's upload API can't make that check and replacement atomic. Don't edit the same `.base` simultaneously in both apps.
 

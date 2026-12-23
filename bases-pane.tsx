@@ -1,94 +1,62 @@
-// Choose a Coding project and open a vault snapshot with the reader's machine access.
+// Open the session's Coding project as a vault in the Bases side pane.
 import { Button } from "@earendil-works/elanor-react";
-import { PI_WORKSPACE, type WorkspaceId, withAbortSignal } from "@earendil-works/pi-roam/v1";
+import { type WorkspaceId, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { Files } from "@earendil-works/pi-roam/v1/files";
-import {
-	type AppProps,
-	useAction,
-	useHeld,
-	useLinks,
-	useMessages,
-	useSelection,
-	type ViewRoute,
-} from "@earendil-works/pi-roam/v1/web";
+import { useAction, useHeld, useLocate, useMessages, type ViewRoute } from "@earendil-works/pi-roam/v1/web";
 import { useNearestDefaults } from "@earendil-works/pi-roam/v1/web/sessions";
+import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useEffect, useMemo, useState } from "react";
 import { vaultFilePath } from "./base-file.ts";
 import { BaseScreen } from "./base-screen.tsx";
 import styles from "./bases.module.css";
 import { Choice } from "./choice.tsx";
 import { messages } from "./messages.ts";
-import { BasesApp } from "./plugin.ts";
-import { Projects } from "./projects.ts";
 import type { BaseRoute } from "./route.ts";
 import { Vault } from "./vault.ts";
 import { indexVault, type VaultIndex } from "./vault-model.ts";
 
-/** Entry point for Switch app → Obsidian Bases. */
-export function BasesScreen({ path, route }: AppProps<BaseRoute>) {
+/** Show the project vault beside Chat without changing the session's location. */
+export function BasesPane({ session, route }: SidePartProps<BaseRoute>) {
 	const { t } = useMessages(messages);
-	const workspace = path.findLast((row) => row.kind === Project.name)?.workspace;
+	const located = useLocate({ kind: "workspace", workspace: session });
+	const project = located.kind === "ready" ? located.path.findLast((row) => row.kind === Project.name) : undefined;
 	return (
-		<div className={styles.app}>
-			<header className={styles.toolbar}>
-				<h1>{t("app")}</h1>
-				<ProjectChoice selected={workspace} />
-			</header>
-			{workspace === undefined ? (
-				<p className={styles.inset}>{t("chooseProject")}</p>
+		<section className={styles.pane} data-bases-pane="" aria-label={t("title")}>
+			{located.kind === "loading" ? (
+				<output className={styles.inset}>{t("loading")}</output>
+			) : located.kind === "failed" ? (
+				<p className={styles.inset} role="alert">
+					{located.error}
+				</p>
+			) : located.kind !== "ready" ? (
+				<p className={styles.inset}>{t("unavailable")}</p>
+			) : project === undefined ? (
+				<p className={styles.inset}>{t("noProject")}</p>
 			) : (
-				<ProjectVault key={workspace} workspace={workspace} route={route} />
+				<ProjectVault
+					key={`${session}:${project.workspace}`}
+					project={project.workspace}
+					workspace={session}
+					route={route}
+				/>
 			)}
-		</div>
+		</section>
 	);
 }
 
-function ProjectChoice({ selected }: { readonly selected: WorkspaceId | undefined }) {
+function ProjectVault({
+	project,
+	workspace,
+	route,
+}: {
+	readonly project: WorkspaceId;
+	readonly workspace: WorkspaceId;
+	readonly route: ViewRoute<BaseRoute>;
+}) {
 	const { t } = useMessages(messages);
-	const projects = useSelection(Projects, { workspace: PI_WORKSPACE, screen: BasesApp });
-	const action = useAction();
-	const links = useLinks();
-	switch (projects.kind) {
-		case "loading":
-			return <output>{t("loading")}</output>;
-		case "failed":
-			return <p role="alert">{projects.error}</p>;
-		case "unavailable":
-			return <p>{projects.why ?? t("noProjects")}</p>;
-		case "ready":
-			return projects.rows.length === 0 ? (
-				<p>{t("noProjects")}</p>
-			) : (
-				<>
-					<Choice
-						label={t("projects")}
-						value={selected ?? ""}
-						items={[
-							{ value: "", label: t("projects") },
-							...projects.rows.map(({ row, name }) => ({ value: row, label: name })),
-						]}
-						onPick={(value) => {
-							const workspace = projects.rows.find(({ row }) => row === value)?.row;
-							if (workspace !== undefined && workspace !== selected)
-								links.open({ kind: "workspace", workspace }, { kind: "app", app: BasesApp });
-						}}
-					/>
-					{projects.moreAfter && (
-						<Button disabled={action.pending} onClick={() => void action.run(projects.more)}>
-							{t("more")}
-						</Button>
-					)}
-					{action.error && <p role="alert">{action.error}</p>}
-				</>
-			);
-	}
-}
-
-function ProjectVault({ workspace, route }: { readonly workspace: WorkspaceId; readonly route: ViewRoute<BaseRoute> }) {
-	const { t } = useMessages(messages);
-	const nearest = useNearestDefaults(workspace);
+	const nearest = useNearestDefaults(project);
 	if (nearest.kind === "loading") return <output className={styles.inset}>{t("loading")}</output>;
 	if (nearest.kind === "failed")
 		return (
@@ -96,7 +64,7 @@ function ProjectVault({ workspace, route }: { readonly workspace: WorkspaceId; r
 				{nearest.error}
 			</p>
 		);
-	const location = nearest.kind === "ready" && nearest.home === workspace ? nearest.defaults?.location : undefined;
+	const location = nearest.kind === "ready" && nearest.home === project ? nearest.defaults?.location : undefined;
 	return location?.kind !== "folder" ? (
 		<p className={styles.inset}>{t("noFolder")}</p>
 	) : (
@@ -187,7 +155,7 @@ function VaultScreen({
 						onPick={(value) => {
 							const file = index?.files.get(value);
 							if (value !== relative)
-								route.go(file === undefined ? { kind: "project" } : { kind: "base", names: file.names });
+								route.go(file === undefined ? { kind: "vault" } : { kind: "base", names: file.names });
 						}}
 					/>
 				)}

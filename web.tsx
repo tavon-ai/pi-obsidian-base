@@ -1,18 +1,25 @@
-// Register the standalone app; project and note storage remain with Pi Roam Files.
+// Register Bases in the same Coding session pane menu as Files.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { appView, FolderIcon } from "@earendil-works/pi-roam/v1/web";
-import { BasesScreen } from "./app.tsx";
+import { plugin, ViewAgendaIcon } from "@earendil-works/pi-roam/v1/web";
+import { SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
+import { BasesPane } from "./bases-pane.tsx";
 import { messages } from "./messages.ts";
-import { BasesApp } from "./plugin.ts";
-import { baseRoute } from "./route.ts";
+import { basesPlugin } from "./plugin.ts";
+import { type BaseRoute, baseRoute } from "./route.ts";
+
+const Bases = plugin(basesPlugin.name).sidePart<BaseRoute>("pane");
 
 export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
-	appView(self, {
-		id: BasesApp,
-		title: messages.message("app"),
-		icon: FolderIcon,
-		component: BasesScreen,
-		route: baseRoute,
-	});
+	self.contribute(SessionParts, [
+		sidePart({
+			token: Bases,
+			title: messages.message("title"),
+			icon: ViewAgendaIcon,
+			component: BasesPane,
+			route: baseRoute,
+			// Like Files, keep the index and scroll position when another tab shows.
+			keepMounted: true,
+		}),
+	]);
 });

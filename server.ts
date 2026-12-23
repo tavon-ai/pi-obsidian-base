@@ -1,14 +1,12 @@
 // Admit the vault scan exactly as Pi Roam Files admits a person on the project machine.
 import { allow, constant, defineFacet, deny, invalid } from "@earendil-works/pi-roam/v1";
-import { callerOfPrincipal, serveSelections, Things } from "@earendil-works/pi-roam/v1/server";
+import { callerOfPrincipal, Things } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
 import { foldersNow, PlaceFoldersOf, placeAccess, reachablePath } from "@earendil-works/pi-roam/v1/server/files";
-import { Projects } from "./projects.ts";
 import { Vault } from "./vault.ts";
 import { scanVault } from "./vault-scan.ts";
 
 export default defineFacet((host) => {
-	serveSelections(host, [Projects]);
 	host.serve(
 		Vault,
 		({ workspace, machine }, _principal, { access }, self) => {
